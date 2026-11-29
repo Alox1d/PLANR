@@ -17,7 +17,7 @@ Alarms, reminders, notes, routines and screen-time habits — all on-device. Not
 
 **🚀 Official release: 5 December 2026** — Google Play & F-Droid coming soon. APKs available now.
 
-[🌐 Website](https://exosynk.com/exosynk-labs) · [⬇️ Download APK](https://github.com/PATILYASHH/PLANR/releases/latest) · [🐛 Report a bug](../../issues/new?template=bug_report.yml) · [✨ Request a feature](../../issues/new?template=feature_request.yml)
+[🌐 Website](https://planr.exosynk.com) · [⬇️ Download APK](https://github.com/PATILYASHH/PLANR/releases/latest) · [🐛 Report a bug](../../issues/new?template=bug_report.yml) · [✨ Request a feature](../../issues/new?template=feature_request.yml)
 
 <a href="mailto:feedback.yashpatil@gmail.com?subject=PLANR%20feedback"><img src="https://cdn.simpleicons.org/gmail/D14836" width="30" height="30" alt="Email"></a>&nbsp;&nbsp;
 <a href="https://github.com/PATILYASHH/PLANR/discussions"><img src="https://cdn.simpleicons.org/github/181717" width="30" height="30" alt="GitHub Discussions"></a>&nbsp;&nbsp;
