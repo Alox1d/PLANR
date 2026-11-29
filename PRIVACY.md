@@ -24,4 +24,6 @@ Your alarms, reminders, notes, routines, shields, schedules, settings, Off-Grid 
 - Links in **About** (source code, exosynk.com) open in your browser. PLANR itself makes no connection.
 - **Planned**: ExoSynk apps (XPENC, FITNS, CONECTR) will be able to show their items in PLANR, on-device only and after your approval. See [docs/exosynk-link.md](docs/exosynk-link.md).
 
+Also published at [planr.exosynk.com/privacy.html](https://planr.exosynk.com/privacy.html).
+
 Questions: open an [issue](https://github.com/PATILYASHH/PLANR/issues).
