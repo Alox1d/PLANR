@@ -22,7 +22,8 @@ Your alarms, reminders, notes, routines, shields, schedules, settings, Off-Grid 
 - **Crash reports** are saved on the phone only, and leave it only if you tap **Share** in About.
 - **Shared text** (Share → PLANR) is parsed on the phone and saved only if you tap Add.
 - Links in **About** (source code, exosynk.com) open in your browser. PLANR itself makes no connection.
-- **Planned**: ExoSynk apps (XPENC, FITNS, CONECTR) will be able to show their items in PLANR, on-device only and after your approval. See [docs/exosynk-link.md](docs/exosynk-link.md).
+- **XPENC dues** (off by default): if you turn on *Send dues to PLANR* in XPENC and *XPENC dues as reminders* in PLANR, the CONECTR app passes XPENC's upcoming dues (a name, an amount and a date for each) to PLANR on your phone. PLANR keeps them as reminders and sends nothing back. Turning either switch off removes the open ones.
+- **Planned**: FITNS items in PLANR, on-device only and after your approval. See [docs/exosynk-link.md](docs/exosynk-link.md).
 
 Also published at [planr.exosynk.com/privacy.html](https://planr.exosynk.com/privacy.html).
 

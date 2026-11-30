@@ -1,0 +1,82 @@
+package com.exosynk.planr.connect
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+
+/**
+ * CONECTR is ExoSynk Labs' online companion app. PLANR and XPENC stay offline;
+ * CONECTR sits between them on the phone and passes along what they share.
+ *
+ * PLANR only ever talks to CONECTR's `PlanrProvider`, app to app on this phone.
+ * PLANR still has no INTERNET permission. The provider answers PLANR alone
+ * (checked by package name and signing certificate on CONECTR's side), and
+ * PLANR only asks it if it really is CONECTR's.
+ */
+object Conectr {
+
+    const val PACKAGE = "com.yash.xpenc.conectr"
+
+    /** CONECTR's provider for PLANR. Keep in step with CONECTR's AndroidManifest.xml. */
+    const val AUTHORITY = "com.yash.xpenc.conectr.planr"
+    val URI: Uri = Uri.parse("content://$AUTHORITY")
+
+    const val RELEASES = "https://github.com/PATILYASHH/CONECTR/releases/latest"
+
+    enum class Status {
+        /** CONECTR isn't on this phone. */
+        NOT_INSTALLED,
+
+        /** Installed, but a version from before it shared with PLANR. */
+        OUTDATED,
+
+        /** CONECTR refused: it didn't recognise this PLANR build's signature. */
+        REFUSED,
+        OK,
+    }
+
+    /** What CONECTR answered. [json] is null when XPENC isn't sharing its dues (yet). */
+    data class Reply(val status: Status, val json: String? = null)
+
+    fun installed(context: Context): Boolean = try {
+        context.packageManager.getPackageInfo(PACKAGE, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** The provider, when it's CONECTR's: never ask an impostor. */
+    private fun providerIsConectr(context: Context): Boolean {
+        @Suppress("DEPRECATION")
+        val provider = context.packageManager.resolveContentProvider(AUTHORITY, 0)
+        return provider != null && provider.packageName == PACKAGE
+    }
+
+    fun status(context: Context): Status = when {
+        !installed(context) -> Status.NOT_INSTALLED
+        !providerIsConectr(context) -> Status.OUTDATED
+        else -> Status.OK
+    }
+
+    /** XPENC's dues, as CONECTR last received them. Blocking IPC: call off the main thread. */
+    fun readDues(context: Context): Reply {
+        val s = status(context)
+        if (s != Status.OK) return Reply(s)
+        val bundle = try {
+            context.contentResolver.call(URI, "dues", null, null)
+        } catch (e: SecurityException) {
+            return Reply(Status.REFUSED)
+        } catch (e: RuntimeException) {
+            return Reply(Status.OUTDATED)
+        } ?: return Reply(Status.OUTDATED)
+        return Reply(Status.OK, bundle.getString("json"))
+    }
+
+    /** Opens CONECTR, or its download page when it isn't installed. */
+    fun open(context: Context) {
+        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)
+            ?: Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))
+        runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}

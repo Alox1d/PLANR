@@ -185,6 +185,7 @@ object Backup {
                     r.contactName?.let { put("contactName", it) }
                     r.contactNumber?.let { put("contactNumber", it) }
                     r.contactAction?.let { put("contactAction", it) }
+                    r.externalKey?.let { put("externalKey", it) }
                 })
             }
         })
@@ -291,6 +292,7 @@ object Backup {
                 contactAction = o.optString("contactAction", "").takeIf { v ->
                     com.exosynk.planr.reminder.ContactAction.entries.any { it.name == v }
                 },
+                externalKey = o.optString("externalKey", "").take(120).takeIf { it.isNotBlank() },
             )
         }.distinctBy { it.id }
         val routines = root.optJSONArray("routines").objects().mapNotNull { o ->
@@ -455,7 +457,11 @@ object BackupManager {
         app.db.scheduleDao().replaceAll(data.schedules)
         app.db.offGridDao().replaceAll(data.sessions)
         // The auto-backup folder is a permission on *this* phone; never take it from a file.
-        app.settings.update(data.settings.copy(autoBackupFolder = app.settings.current.autoBackupFolder), force = true)
+        app.settings.update(data.settings.copy(
+            autoBackupFolder = app.settings.current.autoBackupFolder,
+            // Depends on what is installed on this phone, not the backup.
+            xpencDues = app.settings.current.xpencDues,
+        ), force = true)
         app.progress.restore(data.progress)
         data.planner?.let { p ->
             // Cancel what's registered for the alarms/reminders being replaced, then register the new set.

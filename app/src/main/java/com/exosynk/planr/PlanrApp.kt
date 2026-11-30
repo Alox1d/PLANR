@@ -71,6 +71,7 @@ class PlanrApp : Application() {
         // Re-register alarms, reminders and routine timers (also covers app updates and data restores).
         appScope.launch { rescheduleEverything(this@PlanrApp) }
         watchChanges()
+        if (settings.current.xpencDues) com.exosynk.planr.connect.XpencDues.watch(this)
     }
 
     /** Upgrading from v0.2: give credit for Off-Grid sessions completed before XP existed. */

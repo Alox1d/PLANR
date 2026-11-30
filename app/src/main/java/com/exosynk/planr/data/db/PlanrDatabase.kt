@@ -139,7 +139,7 @@ class Converters {
         ShieldRule::class, Schedule::class, OffGridSession::class, DailyUsage::class,
         AlarmGroup::class, Alarm::class, ReminderCategory::class, Reminder::class, Note::class, Routine::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -186,9 +186,16 @@ abstract class PlanrDatabase : RoomDatabase() {
             }
         }
 
+        /** v0.6 → v0.7: reminders another app owns (XPENC dues, through CONECTR). */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN externalKey TEXT")
+            }
+        }
+
         fun build(context: Context): PlanrDatabase =
             Room.databaseBuilder(context, PlanrDatabase::class.java, "planr.db")
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 // Only the v0.1 schema (never shipped as a release) is dropped.
                 .fallbackToDestructiveMigrationFrom(true, 1)
                 .build()
