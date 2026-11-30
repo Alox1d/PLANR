@@ -73,6 +73,22 @@ object Conectr {
         return Reply(Status.OK, bundle.getString("json"))
     }
 
+    /**
+     * Tells CONECTR PLANR took in the backup it pulled ([sha]: that file's git
+     * blob sha), so its uploads from this phone can go on. Blocking IPC; quiet
+     * when CONECTR isn't there or is too old to know it.
+     */
+    fun confirmImport(context: Context, sha: String, at: Long): Boolean {
+        if (status(context) != Status.OK) return false
+        return try {
+            context.contentResolver.call(
+                URI, "confirmImport", sha, android.os.Bundle().apply { putLong("at", at) },
+            )?.getBoolean("ok") ?: false
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
     /** Opens CONECTR, or its download page when it isn't installed. */
     fun open(context: Context) {
         val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)

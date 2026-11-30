@@ -2,10 +2,22 @@ package com.exosynk.planr
 
 import com.exosynk.planr.data.AutoBackup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
 class AutoBackupTest {
+    @Test fun gitBlobShaMatchesGit() {
+        // `git hash-object` of an empty file and of "hello\n".
+        assertEquals("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", AutoBackup.gitBlobSha(ByteArray(0)))
+        assertEquals("ce013625030ba8dba906f756967f9e9ca394464a", AutoBackup.gitBlobSha("hello\n".toByteArray()))
+    }
+
+    @Test fun conectrsPulledFileIsNeverPruned() {
+        val days = (1..10).map { AutoBackup.fileName(LocalDate.of(2026, 11, it)) }
+        assertTrue(AutoBackup.CONECTR_FILE !in AutoBackup.namesToPrune(days + AutoBackup.CONECTR_FILE))
+    }
+
     @Test fun nameMatchesXpencStyle() {
         assertEquals("141126PLANRBACKUP.json", AutoBackup.fileName(LocalDate.of(2026, 11, 14)))
     }
