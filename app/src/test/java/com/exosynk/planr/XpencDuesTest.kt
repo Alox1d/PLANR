@@ -36,6 +36,23 @@ class XpencDuesTest {
         assertTrue(feed.dues[1].incoming)
     }
 
+    @Test fun loanEmisAndGoalsReadAsWhatTheyAre() {
+        val feed = XpencDues.parse(
+            """{"format":"xpenc-dues","version":1,"updatedAt":5,"dues":[
+              {"key":"bill:1","kind":"bill","title":"HDFC auto","amount":"₹15000","direction":"pay","due":"2026-12-05","notifyDaysBefore":3,"into":"loan","account":"Home loan"},
+              {"key":"bill:2","kind":"bill","title":"Monthly","direction":"pay","due":"2026-12-06","notifyDaysBefore":1,"into":"goal","account":"Trip"},
+              {"key":"emi:7","kind":"emi","title":"Car loan","amount":"₹9000","direction":"pay","due":"2026-12-10","notifyDaysBefore":3},
+              {"key":"bill:3","kind":"bill","title":"Netflix","direction":"pay","due":"2026-12-05","notifyDaysBefore":3,"into":"moon"}]}"""
+        )!!
+        val titles = feed.dues.map { XpencDues.titleFor(it) }
+        assertEquals(listOf("Home loan EMI", "Save for Trip", "Pay Car loan EMI", "Netflix auto-pay"), titles)
+        assertTrue(XpencDues.notesFor(feed.dues[0]).contains("keep the money in the account"))
+        assertTrue(XpencDues.notesFor(feed.dues[2]).contains("Mark it paid in XPENC"))
+        // An EMI with no Auto rule isn't posted by itself: past its day it stays open.
+        val past = Due("emi:7", Kind.EMI, "Car loan", null, false, LocalDate.of(2026, 11, 20), 3)
+        assertEquals(1, plan(emptyList(), listOf(past)).upserts.size)
+    }
+
     @Test fun rejectsOtherFormats() {
         assertNull(XpencDues.parse("""{"format":"planr-backup","version":1}"""))
         assertNull(XpencDues.parse("""{"format":"xpenc-dues","version":2,"dues":[]}"""))

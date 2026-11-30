@@ -24,8 +24,12 @@ data class PlanrSettings(
     // Daily auto-backup to a folder the user picked (SAF tree URI; null = off)
     val autoBackupFolder: String? = null,
 
-    /** Bills, subscriptions and money lent in XPENC, passed on by CONECTR, as reminders. */
-    val xpencDues: Boolean = false,
+    /**
+     * XPENC's dues — Auto rules, loan EMIs, card bills, money lent — passed on
+     * by CONECTR, as reminders. On by default: it only reads CONECTR on the
+     * phone, and does nothing until both apps are there.
+     */
+    val xpencDues: Boolean = true,
 
     // Mindful Gateway: pause before every app that isn't whitelisted
     val gatewayEnabled: Boolean = false,
@@ -159,7 +163,9 @@ class SettingsStore(context: Context) {
             putBoolean("dynamic", s.dynamicColor)
             putString("backupFolder", s.autoBackupFolder)
             putBoolean("deviceCal", s.deviceCalendar)
-            putBoolean("xpencDues", s.xpencDues)
+            // A new key: "xpencDues" was saved off on every install before
+            // the default turned on.
+            putBoolean("xpencDuesOn", s.xpencDues)
         }
         _state.value = s
     }
@@ -187,7 +193,7 @@ class SettingsStore(context: Context) {
             dynamicColor = prefs.getBoolean("dynamic", d.dynamicColor),
             autoBackupFolder = prefs.getString("backupFolder", null),
             deviceCalendar = prefs.getBoolean("deviceCal", d.deviceCalendar),
-            xpencDues = prefs.getBoolean("xpencDues", d.xpencDues),
+            xpencDues = prefs.getBoolean("xpencDuesOn", d.xpencDues),
         )
     }
 }
