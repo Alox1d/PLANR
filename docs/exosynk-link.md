@@ -1,5 +1,11 @@
 # ExoSynk Link — connecting PLANR, XPENC, FITNS and CONECTR
 
+> **Update 2026-11-30:** XPENC dues are built, with **CONECTR as the
+> bridge** instead of a PLANR-side `LinkProvider`: XPENC → `XpencProvider.call("dues")`
+> → CONECTR → `PlanrProvider.call("dues")` → PLANR reminders keyed `xpenc:<kind>:<id>`.
+> See `app/src/main/java/com/exosynk/planr/connect/` and CONECTR's
+> docs/ARCHITECTURE.md. Step 0 (signing) still blocks release builds.
+
 Status: **plan**, nothing built yet. Written 2026-11-11 from the code of
 PLANR 0.5.1, XPENC (`com.yash.xpenc`), FITNS (`com.trakvrs.fitns`) and
 CONECTR (`com.yash.xpenc.conectr`).

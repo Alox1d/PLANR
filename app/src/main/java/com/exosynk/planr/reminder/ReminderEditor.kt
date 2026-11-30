@@ -6,6 +6,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -115,6 +116,16 @@ fun ReminderEditor(
             }
         },
     ) {
+        if (r.fromXpenc) {
+            // XPENC owns it: say so before the user edits something the next sync replaces.
+            Text(
+                "From XPENC, through CONECTR. XPENC keeps the name and date up to date, so edit those in XPENC. " +
+                    "Pay or mark it paid there too.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         OutlinedTextField(
             value = r.title,
             onValueChange = { r = r.copy(title = it.take(120)) },

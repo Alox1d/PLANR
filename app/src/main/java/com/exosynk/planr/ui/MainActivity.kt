@@ -254,6 +254,10 @@ class MainActivity : ComponentActivity() {
         }
         PlanrWidget.refresh(this)
         PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.data.AutoBackup.runIfDue(applicationContext) } }
+        if (PlanrApp.instance.settings.current.xpencDues) {
+            com.exosynk.planr.connect.XpencDues.watch(applicationContext)
+            PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.connect.XpencDues.sync(applicationContext) } }
+        }
     }
 
     companion object {

@@ -10,7 +10,14 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -20,12 +27,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.SyncAlt
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -38,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +68,10 @@ import com.exosynk.planr.ui.components.AppIcon
 import com.exosynk.planr.ui.components.AppPickerSheet
 import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.components.LockdownBanner
+import com.exosynk.planr.ui.components.PageHeader
+import com.exosynk.planr.ui.components.SettingsGroup
+import com.exosynk.planr.ui.components.SettingsTile
+import com.exosynk.planr.ui.components.TileDivider
 import com.exosynk.planr.ui.components.SectionCard
 import com.exosynk.planr.ui.components.formatClock
 import com.exosynk.planr.ui.components.rememberLockdown
@@ -66,7 +85,19 @@ private val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Unit = {}) {
-    BackHandler(onBack = onBack)
+    // Settings is a menu of modules, each its own page (like XPENC's), so no page is a wall of switches.
+    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = pageName?.let { n -> SettingsPage.entries.firstOrNull { it.name == n } }
+    val back: () -> Unit = {
+        if (page != null) {
+            pageName = null
+        } else {
+            onBack()
+        }
+    }
+    BackHandler(onBack = back)
+    val scroll = rememberScrollState()
+    androidx.compose.runtime.LaunchedEffect(page) { scroll.scrollTo(0) }
     val app = PlanrApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -151,23 +182,18 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
     }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
     ) {
-        Gap(12.dp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        }
-        Gap(12.dp)
-        if (lockdown) {
+        PageHeader(page?.title ?: "Settings", onBack = back)
+        if (lockdown && page != SettingsPage.CONNECTED && page != SettingsPage.APPEARANCE) {
             LockdownBanner("Settings can only be made stricter")
             Gap(16.dp)
         }
 
-        // Appearance
-        SectionCard {
-            Text("Appearance", style = MaterialTheme.typography.titleLarge)
-            Gap(8.dp)
+        when (page) {
+        null -> SettingsHub(s, notificationsOn, open = { pageName = it.name }, onOpenAbout = onOpenAbout)
+
+        SettingsPage.APPEARANCE -> SectionCard {
             ChipChoice("Theme", com.exosynk.planr.data.ThemeMode.entries.map { it.ordinal }, s.themeMode.ordinal, {
                 com.exosynk.planr.data.ThemeMode.entries[it].title
             }) { v ->
@@ -190,18 +216,16 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
                 }
             }
         }
-        Gap(16.dp)
 
-        if (!notificationsOn) {
-            SectionCard {
-                Text("Notifications", style = MaterialTheme.typography.titleLarge)
+        SettingsPage.NOTIFICATIONS -> SectionCard {
+                Text(if (notificationsOn) "Notifications are on" else "Notifications are off", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Allow notifications for Wind Down, Eye Care and achievements.",
+                    "PLANR uses them for reminders, Wind Down, Eye Care and achievements. Alarms ring either way.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Gap(8.dp)
                 FilledTonalButton(onClick = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (!notificationsOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         context.startActivity(
@@ -211,14 +235,11 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
                         )
                     }
                 }) {
-                    Text("Allow notifications")
+                    Text(if (notificationsOn) "Notification settings" else "Allow notifications")
                 }
-            }
-            Gap(16.dp)
         }
 
-        // Mindful Gateway
-        SectionCard {
+        SettingsPage.GATEWAY -> SectionCard {
             ToggleRow(
                 "Mindful Gateway",
                 "A short pause before every app you open, not just shielded ones.",
@@ -249,11 +270,8 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
                 }
             }
         }
-        Gap(16.dp)
 
-        // Emergency passes
-        SectionCard {
-            Text("Emergency passes", style = MaterialTheme.typography.titleLarge)
+        SettingsPage.PASSES -> SectionCard {
             Text(
                 "Open an app that's over its limit or blocked by a schedule, a few times a day. Never works during Off-Grid.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -268,10 +286,8 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
                 }
             }
         }
-        Gap(16.dp)
 
-        // Lockdown
-        SectionCard {
+        SettingsPage.LOCKDOWN -> SectionCard {
             ToggleRow(
                 "Lockdown",
                 "During these hours, rules can only get stricter: no pausing shields, deleting schedules or stopping focus.",
@@ -313,9 +329,8 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
                 ) { on -> change { it.copy(lockdownBlocksSettings = on) } }
             }
         }
-        Gap(16.dp)
 
-        // Wind Down
+        SettingsPage.WIND_DOWN -> Column {
         SectionCard {
             ToggleRow(
                 "Wind Down",
@@ -368,10 +383,9 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Gap(16.dp)
+        }
 
-        // Backup
-        SectionCard {
+        SettingsPage.BACKUP -> SectionCard {
             Text("Backup & restore", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Save alarms, reminders, notes, routines, shields, schedules, settings, XP and Off-Grid history to a file you control. Nothing is uploaded.",
@@ -420,13 +434,8 @@ fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Un
                 }
             }
         }
-        Gap(16.dp)
-        SectionCard(onClick = onOpenAbout) {
-            Text("About PLANR", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Version, open-source license, credits and more from ExoSynk Labs",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+        SettingsPage.CONNECTED -> ConnectedAppsPage(tick)
         }
         Gap(32.dp)
     }
@@ -520,4 +529,266 @@ private fun ChipChoice(
         }
     }
     Gap(4.dp)
+}
+
+private enum class SettingsPage(val title: String) {
+    APPEARANCE("Appearance"),
+    NOTIFICATIONS("Notifications"),
+    GATEWAY("Mindful Gateway"),
+    PASSES("Emergency passes"),
+    LOCKDOWN("Lockdown"),
+    WIND_DOWN("Wind Down & Eye Care"),
+    BACKUP("Backup & sync"),
+    CONNECTED("Connected apps"),
+}
+
+/** The front door: modules grouped the way XPENC's Settings are, each row saying what's set. */
+@Composable
+private fun SettingsHub(
+    s: PlanrSettings,
+    notificationsOn: Boolean,
+    open: (SettingsPage) -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val context = LocalContext.current
+    fun onOff(on: Boolean, detail: String) = if (on) "On · $detail" else "Off"
+
+    SettingsGroup {
+        SettingsTile(
+            Icons.Outlined.Palette, "Appearance",
+            buildList {
+                add("${s.themeMode.title} theme")
+                if (s.dynamicColor) add("Material You")
+                if (s.deviceCalendar) add("phone calendar")
+            }.joinToString(" · "),
+        ) { open(SettingsPage.APPEARANCE) }
+        TileDivider()
+        SettingsTile(
+            Icons.Outlined.Notifications, "Notifications",
+            if (notificationsOn) "Allowed" else "Off · reminders can't alert you",
+        ) { open(SettingsPage.NOTIFICATIONS) }
+    }
+
+    SettingsGroup("Focus & limits") {
+        SettingsTile(
+            Icons.Outlined.SelfImprovement, "Mindful Gateway",
+            onOff(s.gatewayEnabled, "${s.gatewayPauseSeconds}s pause before every app"),
+        ) { open(SettingsPage.GATEWAY) }
+        TileDivider()
+        SettingsTile(
+            Icons.Outlined.Timer, "Emergency passes",
+            if (s.emergencyQuota == 0) "Off" else "${s.emergencyQuota} a day · ${s.emergencyMinutes} min each",
+        ) { open(SettingsPage.PASSES) }
+        TileDivider()
+        SettingsTile(
+            Icons.Outlined.Lock, "Lockdown",
+            onOff(s.lockdownEnabled, "${formatClock(s.lockdownStart)}–${formatClock(s.lockdownEnd)}"),
+        ) { open(SettingsPage.LOCKDOWN) }
+    }
+
+    SettingsGroup("Wellbeing") {
+        SettingsTile(
+            Icons.Outlined.Bedtime, "Wind Down & Eye Care",
+            buildList {
+                if (s.windDownEnabled) add("Bedtime ${formatClock(s.windDownStart)}")
+                if (s.eyeCareEnabled) add("Eye Care on")
+            }.joinToString(" · ").ifEmpty { "Bedtime reminder, Do Not Disturb, 20-20-20" },
+        ) { open(SettingsPage.WIND_DOWN) }
+    }
+
+    SettingsGroup("Data & sync") {
+        val lastDay = remember(s.autoBackupFolder) { com.exosynk.planr.data.AutoBackup.lastBackupDay(context) }
+        SettingsTile(
+            Icons.Outlined.Backup, "Backup & sync",
+            if (s.autoBackupFolder != null) "Auto-backup on" + (lastDay?.let { " · last $it" } ?: "")
+            else "Export, restore, sync folder",
+        ) { open(SettingsPage.BACKUP) }
+        TileDivider()
+        val dues = remember(s.xpencDues) { com.exosynk.planr.connect.XpencDues.current(context) }
+        SettingsTile(
+            Icons.Outlined.SyncAlt, "Connected apps",
+            when {
+                !s.xpencDues -> "CONECTR · bring XPENC dues in as reminders"
+                dues.xpencSharing -> "XPENC dues on · ${dues.count} ${if (dues.count == 1) "due" else "dues"}"
+                else -> "XPENC dues on · waiting for XPENC"
+            },
+        ) { open(SettingsPage.CONNECTED) }
+    }
+
+    SettingsGroup {
+        val version = remember {
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+        }
+        SettingsTile(Icons.Outlined.Info, "About PLANR", "Version $version · open source, credits, contact", onClick = onOpenAbout)
+    }
+
+    MoreFromUs()
+}
+
+/**
+ * CONECTR is the one online app; it carries things between ExoSynk apps on
+ * this phone. For now: XPENC's dues, as reminders.
+ */
+@Composable
+private fun ConnectedAppsPage(resumeTick: Int) {
+    val app = PlanrApp.instance
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val s by app.settings.state.collectAsState()
+    val dues by com.exosynk.planr.connect.XpencDues.state.collectAsState()
+    var syncing by remember { mutableStateOf(false) }
+    val conectr = remember(resumeTick) { com.exosynk.planr.connect.Conectr.status(context) }
+    val ready = conectr == com.exosynk.planr.connect.Conectr.Status.OK
+
+    fun syncNow() {
+        syncing = true
+        scope.launch {
+            withContext(Dispatchers.IO) { runCatching { com.exosynk.planr.connect.XpencDues.sync(context) } }
+            syncing = false
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        com.exosynk.planr.connect.XpencDues.current(context)
+        if (s.xpencDues && ready) syncNow()
+    }
+
+    SectionCard {
+        Text("CONECTR", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "PLANR never goes online. CONECTR, the ExoSynk Labs companion app, does that for your apps " +
+                "and passes things between them, right here on your phone.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Gap(8.dp)
+        Text(
+            when (conectr) {
+                com.exosynk.planr.connect.Conectr.Status.OK -> "Installed and ready"
+                com.exosynk.planr.connect.Conectr.Status.NOT_INSTALLED -> "Not installed on this phone"
+                else -> "Installed, but too old to share with PLANR. Update it."
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        )
+        Gap(8.dp)
+        FilledTonalButton(onClick = { com.exosynk.planr.connect.Conectr.open(context) }) {
+            Text(if (conectr == com.exosynk.planr.connect.Conectr.Status.NOT_INSTALLED) "Get CONECTR" else "Open CONECTR")
+        }
+    }
+    Gap(16.dp)
+
+    SectionCard {
+        ToggleRow(
+            "XPENC dues as reminders",
+            "Bills, subscriptions, card bills and money lent or borrowed show up in Reminders, in an \"XPENC\" list. " +
+                "Only names, amounts and dates: never balances.",
+            s.xpencDues,
+            enabled = ready || s.xpencDues,
+        ) { on ->
+            app.settings.update(app.settings.current.copy(xpencDues = on), force = true)
+            if (on) {
+                com.exosynk.planr.connect.XpencDues.watch(context)
+                syncNow()
+            } else {
+                scope.launch(Dispatchers.IO) { com.exosynk.planr.connect.XpencDues.clear(context) }
+            }
+        }
+        if (s.xpencDues) {
+            Gap(8.dp)
+            Text(
+                when {
+                    dues.status == com.exosynk.planr.connect.Conectr.Status.REFUSED ->
+                        "CONECTR didn't recognise this PLANR build, so it shared nothing."
+                    dues.status != null && dues.status != com.exosynk.planr.connect.Conectr.Status.OK ->
+                        "Couldn't reach CONECTR. Your XPENC reminders stay as they were."
+                    dues.syncedAt == 0L -> "Not synced yet."
+                    !dues.xpencSharing ->
+                        "Waiting for XPENC. In XPENC, turn on Settings → Notifications → Send dues to PLANR, then open XPENC once."
+                    else -> "${dues.count} ${if (dues.count == 1) "due" else "dues"} · synced " +
+                        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(dues.syncedAt)) +
+                        // XPENC only sends while it's open; say how fresh its list is.
+                        dues.sentAt.takeIf { it > 0 }?.let {
+                            "\nXPENC last sent them " + android.text.format.DateUtils.getRelativeTimeSpanString(
+                                it, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
+                            ) + ". Opening XPENC sends a fresh list."
+                        }.orEmpty()
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(enabled = !syncing && ready, onClick = { syncNow() }) {
+                Text(if (syncing) "Syncing…" else "Sync now")
+            }
+            Text(
+                "XPENC keeps them up to date: a paid bill moves to its next date, a cleared due disappears. " +
+                    "Ticking one off here doesn't mark it paid in XPENC.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    Gap(16.dp)
+
+    SectionCard {
+        Text("Cloud backup", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Coming to CONECTR. PLANR's auto-backup files (Backup & sync) are already named the way CONECTR expects.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private data class LabsApp(val name: String, val blurb: String, val tag: String)
+
+/** "More from us": the ExoSynk Labs apps. The whole card opens their page. */
+@Composable
+private fun MoreFromUs() {
+    val context = LocalContext.current
+    val apps = listOf(
+        LabsApp("PLANR", "Plan your day, guard your attention", "You're here"),
+        LabsApp("XPENC", "Money, tracked honestly", "Android"),
+        LabsApp("CONECTR", "Backup & sync for your apps", "Android"),
+        LabsApp("FITNS", "Offline fitness tracker", "Soon"),
+    )
+    SectionCard(onClick = {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ExoSynkLinks.LABS)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("More from us", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("ExoSynk Labs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                Icons.AutoMirrored.Filled.OpenInNew, null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp).size(15.dp),
+            )
+        }
+        Gap(14.dp)
+        apps.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { a ->
+                    Column(Modifier.weight(1f).padding(bottom = 12.dp)) {
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.onSurface),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(a.name.take(1), color = MaterialTheme.colorScheme.surface, fontWeight = FontWeight.Bold) }
+                        Gap(8.dp)
+                        Text(a.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        Text(a.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        Gap(6.dp)
+                        Text(
+                            a.tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

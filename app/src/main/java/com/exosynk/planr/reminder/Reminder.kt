@@ -65,6 +65,11 @@ data class Reminder(
     val contactNumber: String? = null,
     /** [ContactAction] name. */
     val contactAction: String? = null,
+    /**
+     * Set when another app owns this reminder, e.g. `xpenc:bill:5` for an XPENC
+     * bill passed on by CONECTR. That app's next sync updates or removes it.
+     */
+    val externalKey: String? = null,
 ) {
     val contact: ReminderContact?
         get() {
@@ -76,6 +81,9 @@ data class Reminder(
 
     fun withContact(c: ReminderContact?): Reminder =
         copy(contactName = c?.name, contactNumber = c?.number, contactAction = c?.action?.name)
+
+    /** Comes from XPENC (through CONECTR) rather than being made in PLANR. */
+    val fromXpenc: Boolean get() = externalKey?.startsWith(com.exosynk.planr.connect.XpencDues.KEY_PREFIX) == true
 
     val repeatRule: Repeat get() = runCatching { Repeat.valueOf(repeat) }.getOrDefault(Repeat.NONE)
     val style: AlertStyle get() = runCatching { AlertStyle.valueOf(alertStyle) }.getOrDefault(AlertStyle.NOTIFICATION)
@@ -95,6 +103,9 @@ interface ReminderDao {
 
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun get(id: Long): Reminder?
+
+    @Query("SELECT * FROM reminders WHERE externalKey LIKE :prefix || '%'")
+    suspend fun withExternalPrefix(prefix: String): List<Reminder>
 
     @Query("SELECT * FROM reminders WHERE noteId = :noteId")
     fun observeForNote(noteId: Long): Flow<List<Reminder>>

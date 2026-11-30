@@ -88,6 +88,7 @@ class PlanrAccessibilityService : AccessibilityService() {
                 if (ticks % STATS_EVERY_TICKS == 0L) app.appScope.launch {
                     runCatching { app.stats.sync() }
                     runCatching { com.exosynk.planr.data.AutoBackup.runIfDue(ctx) }
+                    runCatching { com.exosynk.planr.connect.XpencDues.sync(ctx) }
                 }
                 // Safety net for routine time windows (exact alarms are the primary trigger).
                 if (ticks % ROUTINE_EVERY_TICKS == 0L) RoutineEngine.post(RoutineEvent.Evaluate)

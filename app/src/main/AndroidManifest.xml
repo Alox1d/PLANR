@@ -52,6 +52,8 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- CONECTR: passes XPENC's dues to PLANR, app to app on the phone -->
+        <package android:name="com.yash.xpenc.conectr" />
         <!-- Read-aloud alarms -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

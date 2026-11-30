@@ -82,7 +82,12 @@ object Reminders {
         schedule(context, id)
     }
 
-    suspend fun delete(context: Context, id: Long) {
+    /**
+     * [byUser]: deleted in PLANR, rather than by a sync. An XPENC reminder the
+     * user deletes then stays gone for that due date.
+     */
+    suspend fun delete(context: Context, id: Long, byUser: Boolean = true) {
+        if (byUser) app.db.reminderDao().get(id)?.let { com.exosynk.planr.connect.XpencDues.dismiss(context, it) }
         cancel(context, id)
         app.db.reminderDao().delete(id)
         context.getSystemService(NotificationManager::class.java)?.cancel(Notifier.reminderId(id))
