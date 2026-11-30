@@ -40,8 +40,24 @@ object AutoBackup {
     /** Don't rewrite the file more often than this while changes keep coming. */
     private const val MIN_WRITE_GAP_MS = 2 * 60_000L
 
-    /** A newer backup in the folder, written by another phone. */
-    data class Remote(val exportedAt: Long, val deviceName: String, val json: String, val localChangesPending: Boolean)
+    /**
+     * A newer backup in the folder, written by another phone — or pulled
+     * from the cloud by CONECTR ([fromConectr], saved as [CONECTR_FILE]).
+     */
+    data class Remote(
+        val exportedAt: Long,
+        val deviceName: String,
+        val json: String,
+        val localChangesPending: Boolean,
+        val fromConectr: Boolean = false,
+    )
+
+    /**
+     * The name CONECTR saves a backup it pulled from the cloud under. Never one
+     * of PLANR's own names, so it's never pruned and CONECTR never uploads it
+     * back as this phone's backup.
+     */
+    const val CONECTR_FILE = "planr_backup.json"
 
     private val _remote = kotlinx.coroutines.flow.MutableStateFlow<Remote?>(null)
     /** Set while another phone's newer backup is waiting for the user's decision. */
@@ -116,6 +132,13 @@ object AutoBackup {
                 putBoolean(K_DIRTY, false)
             }
             _remote.value = null
+            // CONECTR holds this phone's uploads until PLANR has taken in what
+            // it pulled; say so, naming the exact file (its git blob sha).
+            if (r.fromConectr) {
+                com.exosynk.planr.connect.Conectr.confirmImport(
+                    context, gitBlobSha(r.json.toByteArray()), System.currentTimeMillis(),
+                )
+            }
         }
         return error
     }
@@ -134,8 +157,9 @@ object AutoBackup {
             val m = NAME.matchEntire(c.name) ?: return@mapNotNull null
             runCatching { LocalDate.parse(m.groupValues[1], NAME_FMT) }.getOrNull()?.let { it to c }
         }.sortedByDescending { it.first }.take(2)
+        val pulled = children(context, tree).filter { it.name == CONECTR_FILE }.map { null to it }
         var best: Remote? = null
-        for ((_, c) in newest) {
+        for ((_, c) in newest + pulled) {
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.documentId)
             val json = context.contentResolver.openInputStream(uri)?.use { input ->
                 val bytes = input.readBytes()
@@ -143,10 +167,21 @@ object AutoBackup {
             } ?: continue
             val h = Backup.header(json) ?: continue
             if (isRemoteNewer(h, mine, handledAt, lastWriteAt(context)) && h.exportedAt > (best?.exportedAt ?: 0L)) {
-                best = Remote(h.exportedAt, h.deviceName.ifBlank { "another phone" }, json, dirty)
+                best = Remote(
+                    h.exportedAt, h.deviceName.ifBlank { "another phone" }, json, dirty,
+                    fromConectr = c.name == CONECTR_FILE,
+                )
             }
         }
         return best
+    }
+
+    /** git's blob sha of [bytes] — how CONECTR names a backup file (unit-tested). */
+    fun gitBlobSha(bytes: ByteArray): String {
+        val sha1 = java.security.MessageDigest.getInstance("SHA-1")
+        sha1.update("blob ${bytes.size}\u0000".toByteArray(Charsets.UTF_8))
+        sha1.update(bytes)
+        return sha1.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Pure rule (unit-tested): another device's backup we haven't handled and that is newer than our last write. */

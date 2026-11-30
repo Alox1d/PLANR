@@ -448,7 +448,10 @@ private fun SyncBanner() {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp),
     ) {
-        Text("Newer data from ${r.deviceName}", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Newer data from ${r.deviceName}" + if (r.fromConectr) " · from your cloud backup" else "",
+            style = MaterialTheme.typography.titleMedium,
+        )
         Text(
             "Saved " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
                 .format(java.util.Date(r.exportedAt)) +
