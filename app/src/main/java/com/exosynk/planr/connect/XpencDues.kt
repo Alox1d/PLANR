@@ -22,8 +22,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * XPENC's dues as PLANR reminders: cash reminders, bills and subscriptions,
- * card bills, and money lent or borrowed with a due date.
+ * XPENC's dues as PLANR reminders: cash reminders, Auto rules (bills,
+ * subscriptions, a loan's EMI, a goal's auto-save), loan EMIs with no Auto
+ * rule, card bills, and money lent or borrowed with a due date.
  *
  * XPENC hands them to CONECTR (`XpencProvider.call("dues")`), and PLANR reads
  * them back from CONECTR (`PlanrProvider.call("dues")`). Each due becomes one
@@ -38,6 +39,9 @@ import java.util.Locale
  *            "amount": "₹649", "direction": "pay", "due": "2026-12-05",
  *            "notifyDaysBefore": 3}]}
  * ```
+ * An Auto rule into a loan or goal adds `"into": "loan" | "goal"` and
+ * `"account"` (that loan's or goal's name); a loan with no Auto rule comes as
+ * `kind: "emi"`.
  */
 object XpencDues {
 
@@ -48,7 +52,10 @@ object XpencDues {
     private const val MAX_DUES = 300
     private const val MAX_EARLY_DAYS = 7
 
-    enum class Kind { REMINDER, BILL, INCOME, CARD, LENT, BORROWED }
+    enum class Kind { REMINDER, BILL, INCOME, CARD, EMI, LENT, BORROWED }
+
+    /** What an Auto rule pays into, when it isn't a plain bill. */
+    enum class Into { LOAN, GOAL }
 
     data class Due(
         val key: String,
@@ -59,6 +66,9 @@ object XpencDues {
         val incoming: Boolean,
         val date: LocalDate,
         val notifyDaysBefore: Int,
+        val into: Into? = null,
+        /** The loan's or goal's name, with [into]. */
+        val account: String? = null,
     )
 
     data class Feed(val updatedAt: Long, val dues: List<Due>)
@@ -86,6 +96,12 @@ object XpencDues {
                 incoming = o.optString("direction") == "receive",
                 date = date,
                 notifyDaysBefore = o.optInt("notifyDaysBefore", 0).coerceIn(0, MAX_EARLY_DAYS),
+                into = when (o.optString("into")) {
+                    "loan" -> Into.LOAN
+                    "goal" -> Into.GOAL
+                    else -> null
+                },
+                account = o.optString("account").trim().take(80).takeIf { it.isNotEmpty() },
             )
         }.distinctBy { it.key }
         return Feed(root.optLong("updatedAt"), dues)
@@ -96,7 +112,12 @@ object XpencDues {
     /** "Pay Rent", "Netflix auto-pay"… in words that say what to do. */
     fun titleFor(d: Due): String = when (d.kind) {
         Kind.REMINDER -> if (d.incoming) "Collect: ${d.title}" else "Pay: ${d.title}"
-        Kind.BILL -> "${d.title} auto-pay"
+        Kind.BILL -> when (d.into) {
+            Into.LOAN -> "${d.account ?: d.title} EMI"
+            Into.GOAL -> "Save for ${d.account ?: d.title}"
+            null -> "${d.title} auto-pay"
+        }
+        Kind.EMI -> "Pay ${d.title} EMI"
         Kind.INCOME -> "${d.title} expected"
         Kind.CARD -> "Pay ${d.title} card bill"
         Kind.LENT -> "Collect from ${d.title}"
@@ -106,7 +127,11 @@ object XpencDues {
     fun notesFor(d: Due): String {
         val what = listOfNotNull(d.amount, "due ${d.date.format(SHORT_DAY)}").joinToString(" · ")
         val hint = when (d.kind) {
-            Kind.BILL -> "XPENC posts it by itself on the day."
+            Kind.BILL -> if (d.into == Into.LOAN) {
+                "XPENC posts the EMI by itself on the day — keep the money in the account."
+            } else {
+                "XPENC posts it by itself on the day."
+            }
             Kind.INCOME -> "XPENC records it by itself on the day."
             else -> "Mark it paid in XPENC."
         }
