@@ -89,6 +89,25 @@ object Conectr {
         }
     }
 
+    /**
+     * CONECTR's inbox for PLANR (`planr/inbox.json`): which pulled backup is
+     * waiting and which file this phone's data is built on. Null when there's
+     * nothing to read. Blocking IPC: call off the main thread.
+     */
+    fun readInbox(context: Context): String? = try {
+        context.contentResolver.call(URI, "pendingBackup", null, null)?.getString("json")
+    } catch (e: RuntimeException) {
+        null
+    }
+
+    /** The waiting backup's bytes, or null. Blocking IPC. */
+    fun readPending(context: Context): ByteArray? = try {
+        context.contentResolver.openInputStream(Uri.parse("content://$AUTHORITY/pending-backup"))
+            ?.use { it.readBytes() }
+    } catch (e: Exception) {
+        null
+    }
+
     /** Opens CONECTR, or its download page when it isn't installed. */
     fun open(context: Context) {
         val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)

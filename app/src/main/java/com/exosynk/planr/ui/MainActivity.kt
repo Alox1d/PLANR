@@ -29,6 +29,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -110,6 +111,11 @@ class MainActivity : ComponentActivity() {
                 var module by rememberSaveable { mutableIntStateOf(MODULE_TODAY) }
                 var habitTab by rememberSaveable { mutableIntStateOf(0) }
                 var page by rememberSaveable { mutableStateOf<String?>(null) }
+
+                // A backup from another phone, through CONECTR, when this phone has
+                // changes of its own (otherwise it's taken in without asking).
+                val waiting by com.exosynk.planr.connect.ConectrInbox.asking.collectAsState()
+                waiting?.let { p -> TakeInDialog(p) }
 
                 val request by openRequest.collectAsState()
                 LaunchedEffect(request) {
@@ -254,6 +260,10 @@ class MainActivity : ComponentActivity() {
         }
         PlanrWidget.refresh(this)
         PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.data.AutoBackup.runIfDue(applicationContext) } }
+        PlanrApp.instance.appScope.launch {
+            runCatching { com.exosynk.planr.connect.ConectrInbox.check(applicationContext) }
+                .getOrNull()?.let { com.exosynk.planr.ui.components.Snack.show("Brought in PLANR data from ${it.deviceName}") }
+        }
         if (PlanrApp.instance.settings.current.xpencDues) {
             com.exosynk.planr.connect.XpencDues.watch(applicationContext)
             PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.connect.XpencDues.sync(applicationContext) } }
@@ -281,4 +291,37 @@ class MainActivity : ComponentActivity() {
         private const val PAGE_ABOUT = "about"
         private const val PAGE_SEARCH = "search"
     }
+}
+
+/** Asked only when taking the waiting backup in would replace changes made on this phone. */
+@Composable
+private fun TakeInDialog(p: com.exosynk.planr.connect.ConectrInbox.Pending) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val inbox = com.exosynk.planr.connect.ConectrInbox
+    val saved = runCatching {
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date.from(java.time.Instant.parse(p.backupModifiedAt)))
+    }.getOrNull()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { inbox.notNow(p) },
+        title = { Text("Newer PLANR data from ${p.deviceName}") },
+        text = {
+            Text(
+                (if (saved != null) "Saved $saved. " else "") +
+                    "This phone has changes that aren't in it; taking it in replaces them. " +
+                    "A copy of this phone's data is kept first.",
+            )
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                PlanrApp.instance.appScope.launch {
+                    val error = inbox.takeIn(context.applicationContext, p)
+                    com.exosynk.planr.ui.components.Snack.show(error ?: "Brought in PLANR data from ${p.deviceName}")
+                }
+            }) { Text("Take it in") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { inbox.notNow(p) }) { Text("Not now") }
+        },
+    )
 }

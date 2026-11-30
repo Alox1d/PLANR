@@ -726,27 +726,7 @@ private fun ConnectedAppsPage(resumeTick: Int) {
             )
         }
     }
-    Gap(16.dp)
 
-    SectionCard {
-        Text("Cloud backup", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "CONECTR backs PLANR up to Google Drive, ExoCloud or GitHub, with your other ExoSynk apps in one " +
-                "EXOBACKUPS place, and brings it to your other phones.\n\n" +
-                "1. Here: Backup & sync → turn on Auto-backup & sync folder.\n" +
-                "2. In CONECTR: Connections → PLANR → pick that same folder.\n\n" +
-                "A backup from another phone shows up on Today as \"Newer data\"; tap Use it here.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (s.autoBackupFolder == null) {
-            Gap(8.dp)
-            Text(
-                "Auto-backup & sync folder is off, so there's nothing for CONECTR to back up yet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
 }
 
 private data class LabsApp(val name: String, val blurb: String, val tag: String)
