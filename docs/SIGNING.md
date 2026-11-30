@@ -30,6 +30,12 @@ so this key must never change or be lost.
    ([exosynk-link.md](exosynk-link.md)) uses it so XPENC, FITNS and CONECTR can
    recognise PLANR.
 
+## The key in use
+
+- Created 2026-11-30 (PKCS12, alias `exosynk-planr`, valid to 2056). First release: 0.7.0.
+- Certificate SHA-256: `f88cab92b854477a74f0f91a78a4f5ff325d7ffbd21ead5e6d511ee8dbb566f2`
+  (listed in CONECTR's `PlanrProvider.PLANR_CERTS`).
+
 ## How builds are signed
 
 - **GitHub releases** (`.github/workflows/release.yml`): signed with the key from the

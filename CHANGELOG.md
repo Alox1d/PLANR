@@ -2,7 +2,8 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
-## Unreleased
+## 0.7.0 (2026-11-30)
+- First build signed with the permanent ExoSynk Labs key (0.6.0 never shipped; its changes are in this release). From 0.5.x: export a backup, uninstall, install, restore.
 - **XPENC dues as reminders, through CONECTR.** Settings → Connected apps: bills, subscriptions, card bills and money lent or borrowed in XPENC show up in an "XPENC" reminder list and keep themselves up to date. CONECTR passes them across on the phone; PLANR still has no internet permission.
 - Settings is now a menu of modules (Appearance, Focus & limits, Wellbeing, Data & sync), each its own page, with "More from us".
 - About rebuilt: version you can tap to copy, developer and project links, where to get updates, Powered by ExoSynk Labs.
